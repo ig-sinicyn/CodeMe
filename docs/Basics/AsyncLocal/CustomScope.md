@@ -36,10 +36,16 @@ Implementation
 // Simplified version for demonstration purposes. In real-world scenarios, consider using a more robust implementation.
 public class UnitOfWorkManager
 {
-    private readonly Func<ValueTask<DbConnection>> _connectionFactory;
 
     private readonly ScopedAsyncLocal<UnitOfWork> _scopedAsyncLocal =
         new ScopedAsyncLocal<UnitOfWork>(validateDisposeOrder: true);
+
+    private readonly Func<ValueTask<DbConnection>> _connectionFactory;
+
+    public UnitOfWorkManager(Func<ValueTask<DbConnection>> connectionFactory)
+    {
+        _connectionFactory = connectionFactory;
+    }
 
     public UnitOfWork RequiredCurrent => _scopedAsyncLocal.Current
         ?? throw new InvalidOperationException("No ambient unit of work.");
@@ -89,13 +95,26 @@ public sealed class UnitOfWork : IAsyncDisposable
 {
     private DbConnection? _connection;
     private DbTransaction? _transaction;
-    private IDisposable _asyncScope;
+    private IDisposable? _asyncScope;
     private bool _transactionClosed;
 
-    public DbConnection Connection { get; private set; }
+    public DbConnection Connection
+    {
+        get
+        {
+            ObjectDisposedException.ThrowIf(_connection == null, GetType());
+            return _connection;
+        }
+    }
 
-    public DbTransaction Transaction { get; private set; }
-
+    public DbTransaction Transaction
+    {
+        get
+        {
+            ObjectDisposedException.ThrowIf(_transaction == null, GetType());
+            return _transaction;
+        }
+    }
     internal void Initialize(DbConnection connection) => _connection = connection;
 
     internal void Initialize(DbTransaction transaction) => _transaction = transaction;
@@ -104,12 +123,14 @@ public sealed class UnitOfWork : IAsyncDisposable
 
     public async ValueTask CommitAsync()
     {
+        ObjectDisposedException.ThrowIf(_transaction == null, GetType());
         await _transaction.CommitAsync();
         _transactionClosed = true;
     }
 
     public async ValueTask RollbackAsync()
     {
+        ObjectDisposedException.ThrowIf(_transaction == null, GetType());
         await _transaction.CommitAsync();
         _transactionClosed = true;
     }
@@ -125,14 +146,23 @@ public sealed class UnitOfWork : IAsyncDisposable
 
     private async ValueTask DisposeCoreAsync()
     {
-        // Asynchronous part. Nothing special here.
-        if (!_transactionClosed)
+        if (_transaction != null)
         {
-            await _transaction.RollbackAsync();
+            // Asynchronous part. Nothing special here.
+            if (!_transactionClosed)
+            {
+                await _transaction.RollbackAsync();
+            }
+
+            await _transaction.DisposeAsync();
+            _transaction = null;
         }
 
-        await _transaction.DisposeAsync();
-        await _connection.DisposeAsync();
+        if (_connection != null)
+        {
+            await _connection.DisposeAsync();
+            _connection = null;
+        }
     }
 }
 ```
