@@ -4,16 +4,13 @@ namespace CodeMe.Basics.CommandLine.Internals;
 
 internal static class CommandNameExtensions
 {
-    public static string GetCommandName(string methodName)
-    {
-        return new StringBuilder(methodName.Length + 4)
-            .AppendKebabCase(methodName)
-            .ToString();
-    }
+    public static string GetCommandName(string methodName) => new StringBuilder(methodName.Length + 4)
+        .AppendKebabCase(methodName)
+        .ToString();
 
     public static string GetOptionName(string parameterName)
     {
-        if (parameterName.StartsWith("-", StringComparison.Ordinal))
+        if (parameterName.StartsWith('-'))
         {
             return parameterName;
         }

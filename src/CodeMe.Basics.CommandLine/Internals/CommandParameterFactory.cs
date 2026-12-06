@@ -51,23 +51,22 @@ internal static class CommandParameterFactory
         {
             command.Arguments.Add(arg);
 
-            var binderType =
-                typeof(ArgumentBinder<>).MakeGenericType(arg.GetType().GenericTypeArguments[0]);
+            var binderType = typeof(ArgumentBinder<>).MakeGenericType(arg.ValueType);
             binder = (IParameterBinder)Activator.CreateInstance(binderType, arg)!;
         }
         else
         {
-            command.Add((Option)symbol);
+            var option = (Option)symbol;
+            command.Options.Add(option);
 
-            var binderType =
-                typeof(OptionBinder<>).MakeGenericType(symbol.GetType().GenericTypeArguments[0]);
-            binder = (IParameterBinder)Activator.CreateInstance(binderType, symbol)!;
+            var binderType = typeof(OptionBinder<>).MakeGenericType(option.ValueType);
+            binder = (IParameterBinder)Activator.CreateInstance(binderType, option)!;
         }
 
         return binder;
     }
 
-    private static IModelBinder SetModelParameter(
+    private static IParameterBinder SetModelParameter(
         Command command,
         IParameterReflectionInfo parameter,
         NullabilityInfoContext nullabilityContext)

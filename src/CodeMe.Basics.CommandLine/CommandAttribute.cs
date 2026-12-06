@@ -5,7 +5,7 @@ public sealed class CommandAttribute(string? name = null, string? description = 
 {
     public string? Name { get; } = name;
 
-    public string? Description { get; } = name;
+    public string? Description { get; } = description;
 
     public string[]? Aliases { get; set; }
 

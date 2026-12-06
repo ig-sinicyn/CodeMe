@@ -1,6 +1,6 @@
 ﻿using System.Collections.Immutable;
 
-namespace CodeMe.Threading;
+namespace CodeMe.Basics.Threading;
 
 public partial class ScopedAsyncLocal<T>
 {

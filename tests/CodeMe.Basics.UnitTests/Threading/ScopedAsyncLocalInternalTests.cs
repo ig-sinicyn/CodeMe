@@ -1,4 +1,4 @@
-﻿using CodeMe.Threading;
+﻿using CodeMe.Basics.Threading;
 
 namespace CodeMe.Basics.UnitTests.Threading;
 

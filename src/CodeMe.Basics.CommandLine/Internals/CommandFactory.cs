@@ -8,7 +8,14 @@ public static class CommandFactory
 {
     public static Command CreateCommand(
         MethodInfo method,
-        CommandInfo? commandInfo = null)
+        CommandInfo? commandInfo = null) => CreateCommandCore(method, commandInfo);
+
+    public static RootCommand CreateRootCommand(
+        MethodInfo method,
+        CommandInfo? commandInfo = null) =>
+        (RootCommand)CreateCommandCore(method, commandInfo, rootCommand: true);
+
+    private static Command CreateCommandCore(MethodInfo method, CommandInfo? commandInfo, bool rootCommand = false)
     {
         ArgumentNullException.ThrowIfNull(method);
         if (method.IsGenericMethodDefinition || method.ContainsGenericParameters)
@@ -16,8 +23,7 @@ public static class CommandFactory
             throw new ArgumentException("Generic methods cannot be used as commands.", nameof(method));
         }
 
-        var command = CreateCommandCore(FillCommandInfo(method, commandInfo));
-
+        var command = CreateEmptyCommand(FillCommandInfo(method, commandInfo), rootCommand: rootCommand);
         var binders = new List<IParameterBinder>();
         CommandParameterFactory.SetCommandParameters(command, method, binders);
         CommandActionFactory.SetAction(command, method, binders);
@@ -38,14 +44,14 @@ public static class CommandFactory
             };
     }
 
-    private static Command CreateCommandCore(CommandInfo commandInfo)
+    private static Command CreateEmptyCommand(CommandInfo commandInfo, bool rootCommand = false)
     {
-        var command = new Command(
-            CommandNameExtensions.GetCommandName(commandInfo.Name),
-            commandInfo.Description)
-        {
-            TreatUnmatchedTokensAsErrors = commandInfo.StrictMode
-        };
+        var commandName = CommandNameExtensions.GetCommandName(commandInfo.Name);
+        var command = rootCommand
+            ? new RootCommand(commandName)
+            : new Command(commandName);
+        command.Description = commandInfo.Description;
+        command.TreatUnmatchedTokensAsErrors = commandInfo.StrictMode;
 
         foreach (var alias in commandInfo.Aliases ?? [])
         {

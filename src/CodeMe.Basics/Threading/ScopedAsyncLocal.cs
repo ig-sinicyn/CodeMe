@@ -2,7 +2,7 @@
 using System.ComponentModel;
 using System.Diagnostics.CodeAnalysis;
 
-namespace CodeMe.Threading;
+namespace CodeMe.Basics.Threading;
 
 /// <summary>
 /// Provides an ambient context for a logical execution flow.
