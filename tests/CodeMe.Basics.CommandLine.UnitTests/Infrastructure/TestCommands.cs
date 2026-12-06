@@ -18,12 +18,21 @@ internal static class TestCommands
 
     public static void StringArg(string arg) => _lastCommandResult.Value = arg;
 
-    public static int ReturnInt32(int arg)
+    [Command("Returns passed value")]
+    public static int ReturnInt32([CommandArgument("Value to return")] int arg)
     {
         _lastCommandResult.Value = arg.ToString();
         return arg;
     }
 
-    public static void ArrayArg(string[] args) =>
-        _lastCommandResult.Value = string.Join("; ", args);
+    public static void ArrayOption([CommandOption] string[]? args) =>
+        _lastCommandResult.Value = string.Join("; ", args ?? ["(null)"]);
+
+    public static void DtoOption(ArgDto arg) =>
+        _lastCommandResult.Value = arg.IsEnabled?.ToString() ?? "(null)";
+
+    public class ArgDto
+    {
+        public bool? IsEnabled { get; set; }
+    }
 }

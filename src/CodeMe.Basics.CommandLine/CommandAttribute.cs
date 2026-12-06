@@ -1,8 +1,12 @@
 ﻿namespace CodeMe.Basics.CommandLine;
 
 [AttributeUsage(AttributeTargets.Method)]
-public sealed class CommandAttribute(string? name = null, string? description = null) : Attribute
+public sealed class CommandAttribute(string? name, string? description) : Attribute
 {
+    public CommandAttribute(string description) : this(null, description)
+    {
+    }
+
     public string? Name { get; } = name;
 
     public string? Description { get; } = description;
