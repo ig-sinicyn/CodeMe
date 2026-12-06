@@ -11,6 +11,8 @@ internal static class CommandParameterFactory
         var nullabilityContext = new NullabilityInfoContext();
         foreach (var parameter in method.GetParameters())
         {
+            CommandTypeExtensions.AssertIsValidParameter(parameter);
+
             binders.Add(
                 SetParameter(
                     command, new ParameterReflectionInfo(parameter, nullabilityContext), nullabilityContext));
@@ -50,7 +52,7 @@ internal static class CommandParameterFactory
             command.Arguments.Add(arg);
 
             var binderType =
-                typeof(ParameterBinders.ArgumentBinder<>).MakeGenericType(arg.GetType().GenericTypeArguments[0]);
+                typeof(ArgumentBinder<>).MakeGenericType(arg.GetType().GenericTypeArguments[0]);
             binder = (IParameterBinder)Activator.CreateInstance(binderType, arg)!;
         }
         else
@@ -58,7 +60,7 @@ internal static class CommandParameterFactory
             command.Add((Option)symbol);
 
             var binderType =
-                typeof(ParameterBinders.OptionBinder<>).MakeGenericType(symbol.GetType().GenericTypeArguments[0]);
+                typeof(OptionBinder<>).MakeGenericType(symbol.GetType().GenericTypeArguments[0]);
             binder = (IParameterBinder)Activator.CreateInstance(binderType, symbol)!;
         }
 
@@ -72,11 +74,15 @@ internal static class CommandParameterFactory
     {
         var parameterType = parameter.ParameterType;
         var constructorBinders = new List<IParameterBinder>();
+        var ctorParameterNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var ctor = parameterType.GetConstructors(BindingFlags.Public).SingleOrDefault();
         if (ctor != null)
         {
             foreach (var constructorParameter in ctor.GetParameters())
             {
+                CommandTypeExtensions.AssertIsValidParameter(constructorParameter);
+                ctorParameterNames.Add(constructorParameter.Name!);
+
                 constructorBinders.Add(
                     SetParameter(
                         command,
@@ -88,6 +94,13 @@ internal static class CommandParameterFactory
         var propertyBinders = new Dictionary<PropertyInfo, IParameterBinder>();
         foreach (var property in parameterType.GetProperties(BindingFlags.Public | BindingFlags.Instance))
         {
+            CommandTypeExtensions.AssertIsValidProperty(property);
+
+            if (!property.CanWrite || ctorParameterNames.Contains(property.Name))
+            {
+                continue;
+            }
+
             propertyBinders[property] = SetParameter(
                 command,
                 new PropertyReflectionInfo(property, nullabilityContext, parent: parameter),

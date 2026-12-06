@@ -7,7 +7,7 @@ public abstract class CommandParameterAttributeBase(
 {
     public string? Name { get; } = name;
 
-    public string? Description { get; } = name;
+    public string? Description { get; } = description;
 
     public bool IsArgument { get; } = isArgument;
 

@@ -1,6 +1,4 @@
-﻿using System.Reflection;
-
-namespace CodeMe.Basics.CommandLine.Internals;
+﻿namespace CodeMe.Basics.CommandLine.Internals;
 
 internal interface IParameterReflectionInfo
 {

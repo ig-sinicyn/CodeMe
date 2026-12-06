@@ -7,7 +7,7 @@ public sealed class CommandAttribute(string? name = null, string? description = 
 
     public string? Description { get; } = name;
 
-    public string[]? Aliases { get; }
+    public string[]? Aliases { get; set; }
 
-    public bool StrictMode { get; }
+    public bool StrictMode { get; set; }
 }
