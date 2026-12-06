@@ -1,0 +1,13 @@
+﻿namespace CodeMe.Basics.CommandLine;
+
+[AttributeUsage(AttributeTargets.Method)]
+public sealed class CommandAttribute(string? name = null, string? description = null) : Attribute
+{
+    public string? Name { get; } = name;
+
+    public string? Description { get; } = name;
+
+    public string[]? Aliases { get; }
+
+    public bool StrictMode { get; }
+}

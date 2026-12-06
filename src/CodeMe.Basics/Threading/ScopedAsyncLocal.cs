@@ -64,8 +64,7 @@ public sealed partial class ScopedAsyncLocal<T>
     /// </summary>
     public T Current
     {
-        [return: MaybeNull]
-        get => CurrentScope?.Value!;
+        [return: MaybeNull] get => CurrentScope?.Value!;
     }
 
     /// <summary>
@@ -222,7 +221,7 @@ public sealed partial class ScopedAsyncLocal<T>
     /// </param>
     /// <returns><see cref="IDisposable"/> to restore the parent scope.</returns>
     public ValueTask<T> BeginCustomScopeAsync(
-        Func<Scope,ValueTask< T>> valueFactory)
+        Func<Scope, ValueTask<T>> valueFactory)
     {
         ArgumentNullException.ThrowIfNull(valueFactory);
 
@@ -345,7 +344,7 @@ public sealed partial class ScopedAsyncLocal<T>
     /// </param>
     /// <returns><see cref="IDisposable"/> to restore the parent scope.</returns>
     public ValueTask<TScope> BeginCustomScopeAsync<TScope>(
-        Func<ValueTask<T>> valueFactory, 
+        Func<ValueTask<T>> valueFactory,
         Func<Scope, ValueTask<TScope>> scopeFactory)
     {
         ArgumentNullException.ThrowIfNull(valueFactory);
