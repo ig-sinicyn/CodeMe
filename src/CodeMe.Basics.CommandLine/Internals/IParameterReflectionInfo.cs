@@ -1,7 +1,11 @@
-﻿namespace CodeMe.Basics.CommandLine.Internals;
+﻿using System.Reflection;
+
+namespace CodeMe.Basics.CommandLine.Internals;
 
 internal interface IParameterReflectionInfo
 {
+    NullabilityInfoContext NullabilityContext { get; }
+
     bool IsRootParameter { get; }
 
     string Name { get; }

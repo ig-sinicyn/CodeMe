@@ -1,6 +1,5 @@
 ﻿using System.CommandLine;
 using System.Reflection;
-using CodeMe.Basics.CommandLine.ParameterBinders;
 
 namespace CodeMe.Basics.CommandLine.Internals;
 
@@ -24,8 +23,7 @@ public static class CommandFactory
         }
 
         var command = CreateEmptyCommand(FillCommandInfo(method, commandInfo), rootCommand: rootCommand);
-        var binders = new List<IParameterBinder>();
-        CommandParameterFactory.SetCommandParameters(command, method, binders);
+        var binders = CommandParameterFactory.SetCommandParameters(command, method);
         CommandActionFactory.SetAction(command, method, binders);
 
         return command;

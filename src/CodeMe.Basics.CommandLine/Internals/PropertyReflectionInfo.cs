@@ -7,6 +7,15 @@ internal class PropertyReflectionInfo(
     NullabilityInfoContext nullabilityContext,
     IParameterReflectionInfo? parent = null) : IParameterReflectionInfo
 {
+    public PropertyReflectionInfo(
+        PropertyInfo property,
+        IParameterReflectionInfo parent)
+        : this(property, parent.NullabilityContext, parent)
+    {
+    }
+
+    public NullabilityInfoContext NullabilityContext => nullabilityContext;
+
     public bool IsRootParameter { get; } = parent == null;
 
     public string Name => property.Name;

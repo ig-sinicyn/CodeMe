@@ -7,7 +7,7 @@ namespace CodeMe.Basics.CommandLine.Internals;
 
 internal static class CommandActionFactory
 {
-    public static void SetAction(Command command, MethodInfo method, List<IParameterBinder> binders)
+    public static void SetAction(Command command, MethodInfo method, IReadOnlyCollection<IParameterBinder> binders)
     {
         switch (method.ReturnType)
         {
@@ -131,14 +131,16 @@ internal static class CommandActionFactory
 
     private static object?[] BindArgs(
         this ParseResult parseResult,
-        List<IParameterBinder> binders,
+        IReadOnlyCollection<IParameterBinder> binders,
         CancellationToken cancellation = default)
     {
         var context = new ParameterBindContext(parseResult, cancellation);
+
         var args = new object?[binders.Count];
-        for (var i = 0; i < args.Length; i++)
+        var i = 0;
+        foreach (var binder in binders)
         {
-            args[i] = binders[i].Bind(context);
+            args[i++] = binder.Bind(context);
         }
 
         return args;

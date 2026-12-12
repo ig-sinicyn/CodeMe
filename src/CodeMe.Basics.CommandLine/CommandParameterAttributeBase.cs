@@ -11,5 +11,7 @@ public abstract class CommandParameterAttributeBase(
 
     public bool IsArgument { get; } = isArgument;
 
+    public int Order { get; set; }
+
     public object? DefaultValue { get; set; }
 }

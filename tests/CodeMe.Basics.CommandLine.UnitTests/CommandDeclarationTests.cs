@@ -85,4 +85,56 @@ public class CommandDeclarationTests
                         IsOptional: true)
                 ]));
     }
+
+    [Fact]
+    public void RecordOption_Ok()
+    {
+        // Arrange
+        var command = TestCommands.CreateCommand(nameof(TestCommands.RecordOption));
+
+        // Assert
+        new TestCommand(command).Should().BeEquivalentTo(
+            new TestCommand(
+                "record-option",
+                Args:
+                [
+                    new TestArg(
+                        "--expire",
+                        typeof(DateTime),
+                        IsOptional: true,
+                        DefaultValue: new DateTime(2022, 12, 11))
+                ]));
+    }
+
+    [Fact]
+    public void CompositeOption_Ok()
+    {
+        // Arrange
+        var command = TestCommands.CreateCommand(nameof(TestCommands.Composite));
+
+        // Assert
+        new TestCommand(command).Should().BeEquivalentTo(
+            new TestCommand(
+                "composite",
+                Args:
+                [
+                    new TestArg(
+                        "--expire",
+                        typeof(DateTime),
+                        IsOptional: true,
+                        DefaultValue: new DateTime(2022, 12, 11))
+                ],
+                Options:
+                [
+                    new TestOption(
+                        "--is-enabled",
+                        typeof(bool?),
+                        IsOptional: true),
+                    new TestOption(
+                        "--value",
+                        typeof(string),
+                        IsOptional: false)
+                ]),
+            opt => opt.WithStrictOrdering());
+    }
 }
