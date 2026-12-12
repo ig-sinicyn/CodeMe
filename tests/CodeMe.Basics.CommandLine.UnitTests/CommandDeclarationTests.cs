@@ -127,13 +127,13 @@ public class CommandDeclarationTests
                 Options:
                 [
                     new TestOption(
-                        "--is-enabled",
-                        typeof(bool?),
-                        IsOptional: true),
-                    new TestOption(
                         "--value",
                         typeof(string),
-                        IsOptional: false)
+                        IsOptional: false),
+                    new TestOption(
+                        "--is-enabled",
+                        typeof(bool?),
+                        IsOptional: true)
                 ]),
             opt => opt.WithStrictOrdering());
     }

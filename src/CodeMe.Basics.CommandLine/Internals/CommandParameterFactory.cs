@@ -29,10 +29,7 @@ internal static class CommandParameterFactory
     private static void SetCommandParameters(Command command, List<ParameterNode> parameterNodes)
     {
         var symbols = new List<(Symbol symbol, int order)>();
-        foreach (var parameter in parameterNodes)
-        {
-            Fill(parameter, symbols);
-        }
+        Fill(parameterNodes, symbols);
 
         foreach (var (symbol, _) in symbols.OrderBy(x => x.order))
         {
@@ -45,16 +42,16 @@ internal static class CommandParameterFactory
             command.Add((Option)symbol);
         }
 
-        static void Fill(ParameterNode node, List<(Symbol symbol, int order)> symbols)
+        static void Fill(IReadOnlyCollection<ParameterNode> nodes, List<(Symbol symbol, int order)> symbols)
         {
-            if (node.CommandSymbol is { } symbol)
+            foreach (var node in nodes.Where(x => x.CommandSymbol != null))
             {
-                symbols.Add((symbol, node.Order));
+                symbols.Add((node.CommandSymbol!, node.Order));
             }
 
-            foreach (var nestedNode in node.Nested)
+            foreach (var node in nodes.Where(x => x.Nested.Count > 0))
             {
-                Fill(nestedNode, symbols);
+                Fill(node.Nested, symbols);
             }
         }
     }
