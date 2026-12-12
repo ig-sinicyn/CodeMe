@@ -1,4 +1,5 @@
-﻿using CodeMe.Threading;
+﻿using System.Diagnostics.CodeAnalysis;
+using CodeMe.Basics.Threading;
 
 namespace CodeMe.Basics.UnitTests.Threading;
 
@@ -22,13 +23,13 @@ public class CustomAsyncLocalScopeTests
 
         // Act
         string? inScope;
-        var before = context.Current?.Value;
+        var before = context.Current;
         await using (await context.BeginScopeAsync("Hello!"))
         {
-            inScope = context.Current?.Value;
+            inScope = context.Current;
         }
 
-        var after = context.Current?.Value;
+        var after = context.Current;
 
         // Assert
         before.Should().BeNull();
@@ -38,9 +39,9 @@ public class CustomAsyncLocalScopeTests
 
     private sealed class ResourceScope : IAsyncDisposable
     {
-        internal IDisposable? Scope { get; set; }
+        internal required IDisposable? Scope { get; init; }
 
-        public string Value { get; set; } = null!;
+        public required string Value { get; set; }
 
         public ValueTask DisposeAsync()
         {
@@ -57,28 +58,23 @@ public class CustomAsyncLocalScopeTests
 
     private sealed class ResourceManager
     {
-        private readonly ScopedAsyncLocal<ResourceScope> _context = new(validateDisposeOrder: true);
+        private readonly ScopedAsyncLocal<string> _context = new(validateDisposeOrder: true);
 
-        public ResourceScope? Current => _context.Current;
-
-        public ValueTask<ResourceScope> BeginScopeAsync(string value)
+        public string Current
         {
-            var scope = _context.BeginScopeInitialization();
-            return BeginScopeAsyncCore(scope, value);
+            [return: MaybeNull] get => _context.Current;
         }
 
-        private static async ValueTask<ResourceScope> BeginScopeAsyncCore(
-            ScopedAsyncLocal<ResourceScope>.Scope scope,
-            string value)
-        {
-            await Task.Delay(1);
-            var result = new ResourceScope
+        public ValueTask<ResourceScope> BeginScopeAsync(string value) => _context.BeginCustomScopeAsync(
+            async () =>
             {
-                Scope = scope,
-                Value = value
-            };
-            scope.Initialize(result);
-            return result;
-        }
+                await Task.Delay(1);
+                return value;
+            },
+            static scope => new ResourceScope
+            {
+                Value = scope.Value,
+                Scope = scope
+            });
     }
 }
