@@ -7,14 +7,13 @@ A `CommandBuilder` registers commands and builds a `System.CommandLine.RootComma
 
 ## Method-based commands
 
-Declare commands as methods and pass their containing type to `CommandBuilder.Map` or `CommandBuilder.MapRoot`.
+Declare commands as methods and pass their containing type to `CommandBuilder.MapAll`, `CommandBuilder.Map`, or `CommandBuilder.MapRoot`.
 
 ```csharp
 using CodeMe.Basics.CommandLine;
 
 var root = new CommandBuilder("Manage application users")
-    .MapRoot(typeof(MyCommands), nameof(MyCommands.Start))
-    .Map(typeof(MyCommands), nameof(MyCommands.List), commandName: "list")
+    .MapAll(typeof(MyCommands))
     .Build();
 
 await root.Parse(args).InvokeAsync();

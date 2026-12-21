@@ -10,8 +10,7 @@ Methods can be declared as named commands and mapped by type:
 using CodeMe.Basics.CommandLine;
 
 var root = new CommandBuilder("Manage application users")
-    .Map(typeof(MyCommands), nameof(MyCommands.List))
-    .MapRoot(typeof(MyCommands), nameof(MyCommands.Start))
+    .MapAll(typeof(MyCommands))
     .Build();
 
 await root.Parse(args).InvokeAsync();
