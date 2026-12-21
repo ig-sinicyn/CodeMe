@@ -4,9 +4,21 @@ namespace CodeMe.Basics.CommandLine.Internals;
 
 internal static class CommandNameExtensions
 {
-    public static string GetCommandName(string methodName) => new StringBuilder(methodName.Length + 4)
-        .AppendKebabCase(methodName)
-        .ToString();
+    public static string GetCommandName(string methodName)
+    {
+        const string asyncSuffix = "Async";
+
+        var builder = new StringBuilder(methodName.Length + 4);
+
+        if (methodName.EndsWith(asyncSuffix, StringComparison.Ordinal) && builder.Length > asyncSuffix.Length)
+        {
+            builder.Length -= asyncSuffix.Length;
+        }
+
+        return builder
+            .AppendKebabCase(methodName)
+            .ToString();
+    }
 
     public static string GetOptionName(string parameterName)
     {

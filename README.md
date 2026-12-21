@@ -3,6 +3,7 @@
 
 - CodeMe.ServiceErrors — describe service-level errors as first-class values, carry them as `ServiceError`, serialize them to DTOs, and map them to typed exceptions. See the [full documentation](docs/ServiceErrors/README.md).
 - CodeMe.Basics — small infrastructure helpers such as `ScopedAsyncLocal<T>` for ambient execution context and logical scopes. See the [full documentation](docs/Basics/AsyncLocal/README.md).
+- CodeMe.Basics.CommandLine — build typed command-line applications from methods and delegates. See the [full documentation](docs/Basics/CommandLine/README.md).
 
 # CodeMe.ServiceErrors
 
@@ -28,6 +29,8 @@ var descriptor = ErrorDescriptor.NotFound(
 var error = new ServiceError(descriptor, "Order 42 was not found");
 ```
 
+For more details, examples, and guidance on DI registration, serialization, and exception mapping, see the [full documentation](docs/ServiceErrors/README.md).
+
 # CodeMe.Basics
 
 CodeMe.Basics provides small, reusable infrastructure types that complement the BCL.
@@ -51,4 +54,19 @@ Console.WriteLine(context.Current); // null
 
 `ScopedAsyncLocal<T>` also supports asynchronous flows and nested scopes. For more details and additional examples, see the [full documentation](docs/Basics/AsyncLocal/README.md).
 
-For more details, examples, and guidance on DI registration, serialization, and exception mapping, see the [full documentation](docs/ServiceErrors/README.md).
+# CodeMe.Basics.CommandLine
+
+CodeMe.Basics.CommandLine builds `System.CommandLine` applications from C# methods and delegates. It supports positional arguments, named options, nested model binding, async callbacks, cancellation tokens, and integer exit codes.
+
+```csharp
+using CodeMe.Basics.CommandLine;
+
+var rootCommand = new CommandBuilder("User tools")
+    .Map("greet", ([CommandArgument("Name to greet")] string name) =>
+        Console.WriteLine($"Hello, {name}!"))
+    .Build();
+
+rootCommand.Parse(args).Invoke();
+```
+
+For more details, see the [full documentation](docs/Basics/CommandLine/README.md).
