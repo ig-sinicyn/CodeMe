@@ -1,6 +1,6 @@
 ﻿namespace CodeMe.Basics.CommandLine.Internals;
 
-public record CommandParameterInfo(
+public record ParameterProperties(
     string Name,
     Type Type,
     int Order,

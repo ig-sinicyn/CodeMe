@@ -7,47 +7,64 @@ namespace CodeMe.Basics.CommandLine.Internals;
 
 internal static class CommandActionFactory
 {
-    public static void SetAction(Command command, MethodInfo method, IReadOnlyCollection<IParameterBinder> binders)
+    public static void SetAction(
+        Command command,
+        MethodInfo method,
+        Delegate? customInvoke,
+        IReadOnlyCollection<IParameterBinder> binders)
     {
+        ArgumentNullException.ThrowIfNull(command);
+        ArgumentNullException.ThrowIfNull(method);
+        ArgumentNullException.ThrowIfNull(binders);
+        if (binders.Count != method.GetParameters().Length)
+        {
+            throw new ArgumentException(
+                "Binders count does not match to the target method parameter count", nameof(binders));
+        }
+
         switch (method.ReturnType)
         {
             case var x when x == typeof(int):
                 command.SetAction(
-                    parseResult => InvokeInt32(method, parseResult.BindArgs(binders)));
+                    parseResult =>
+                        InvokeInt32(method.CreateInvoker(customInvoke), parseResult.BindArgs(binders)));
                 break;
             case var x when x == typeof(Task<int>):
                 command.SetAction(
                     (parseResult, cancellation) =>
-                        InvokeTaskInt32(method, parseResult.BindArgs(binders, cancellation)));
+                        InvokeTaskInt32(
+                            method.CreateInvoker(customInvoke), parseResult.BindArgs(binders, cancellation)));
                 break;
             case var x when x == typeof(Task):
                 command.SetAction(
                     (parseResult, cancellation) =>
-                        InvokeTask(method, parseResult.BindArgs(binders, cancellation)));
+                        InvokeTask(method.CreateInvoker(customInvoke), parseResult.BindArgs(binders, cancellation)));
                 break;
             case var x when x == typeof(ValueTask<int>):
                 command.SetAction(
                     (parseResult, cancellation) =>
-                        InvokeValueTaskInt32(method, parseResult.BindArgs(binders, cancellation)));
+                        InvokeValueTaskInt32(
+                            method.CreateInvoker(customInvoke), parseResult.BindArgs(binders, cancellation)));
                 break;
             case var x when x == typeof(ValueTask):
                 command.SetAction(
                     (parseResult, cancellation) =>
-                        InvokeValueTask(method, parseResult.BindArgs(binders, cancellation)));
+                        InvokeValueTask(
+                            method.CreateInvoker(customInvoke), parseResult.BindArgs(binders, cancellation)));
                 break;
             default:
                 command.SetAction(
-                    parseResult => Invoke(method, parseResult.BindArgs(binders)));
+                    parseResult =>
+                        Invoke(method.CreateInvoker(customInvoke), parseResult.BindArgs(binders)));
                 break;
         }
     }
 
-    private static void Invoke(MethodInfo method, object?[] args)
+    private static void Invoke(Delegate callback, object?[] args)
     {
         try
         {
-            var instance = CreateInstance(method);
-            method.Invoke(instance, args);
+            callback.DynamicInvoke(args);
         }
         catch (TargetInvocationException ex) when (ex.InnerException != null)
         {
@@ -56,12 +73,11 @@ internal static class CommandActionFactory
         }
     }
 
-    private static async Task InvokeTask(MethodInfo method, object?[] args)
+    private static async Task InvokeTask(Delegate callback, object?[] args)
     {
         try
         {
-            var instance = CreateInstance(method);
-            await (Task)method.Invoke(instance, args)!;
+            await (Task)callback.DynamicInvoke(args)!;
         }
         catch (TargetInvocationException ex) when (ex.InnerException != null)
         {
@@ -70,12 +86,11 @@ internal static class CommandActionFactory
         }
     }
 
-    private static async Task InvokeValueTask(MethodInfo method, object?[] args)
+    private static async Task InvokeValueTask(Delegate callback, object?[] args)
     {
         try
         {
-            var instance = CreateInstance(method);
-            await (ValueTask)method.Invoke(instance, args)!;
+            await (ValueTask)callback.DynamicInvoke(args)!;
         }
         catch (TargetInvocationException ex) when (ex.InnerException != null)
         {
@@ -84,12 +99,11 @@ internal static class CommandActionFactory
         }
     }
 
-    private static int InvokeInt32(MethodInfo method, object?[] args)
+    private static int InvokeInt32(Delegate callback, object?[] args)
     {
         try
         {
-            var instance = CreateInstance(method);
-            return (int)method.Invoke(instance, args)!;
+            return (int)callback.DynamicInvoke(args)!;
         }
         catch (TargetInvocationException ex) when (ex.InnerException != null)
         {
@@ -98,12 +112,11 @@ internal static class CommandActionFactory
         }
     }
 
-    private static async Task<int> InvokeTaskInt32(MethodInfo method, object?[] args)
+    private static async Task<int> InvokeTaskInt32(Delegate callback, object?[] args)
     {
         try
         {
-            var instance = CreateInstance(method);
-            return await (Task<int>)method.Invoke(instance, args)!;
+            return await (Task<int>)callback.DynamicInvoke(args)!;
         }
         catch (TargetInvocationException ex) when (ex.InnerException != null)
         {
@@ -112,12 +125,11 @@ internal static class CommandActionFactory
         }
     }
 
-    private static async Task<int> InvokeValueTaskInt32(MethodInfo method, object?[] args)
+    private static async Task<int> InvokeValueTaskInt32(Delegate callback, object?[] args)
     {
         try
         {
-            var instance = CreateInstance(method);
-            return await (ValueTask<int>)method.Invoke(instance, args)!;
+            return await (ValueTask<int>)callback.DynamicInvoke(args)!;
         }
         catch (TargetInvocationException ex) when (ex.InnerException != null)
         {
@@ -126,8 +138,25 @@ internal static class CommandActionFactory
         }
     }
 
-    private static object? CreateInstance(MethodInfo method) =>
-        method.IsStatic ? null : Activator.CreateInstance(method.ReflectedType!);
+    private static Delegate CreateInvoker(this MethodInfo method, Delegate? customInvoke)
+    {
+        if (customInvoke != null)
+        {
+            return customInvoke;
+        }
+
+        return (Func<object[], object?>)InvokeCore;
+
+        object? InvokeCore(object[] args)
+        {
+            if (method.IsStatic)
+            {
+                return method.Invoke(null, args);
+            }
+
+            return method.Invoke(Activator.CreateInstance(method.ReflectedType!), args);
+        }
+    }
 
     private static object?[] BindArgs(
         this ParseResult parseResult,

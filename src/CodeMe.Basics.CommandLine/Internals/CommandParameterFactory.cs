@@ -11,25 +11,29 @@ internal static class CommandParameterFactory
 
     public static IReadOnlyCollection<IParameterBinder> SetCommandParameters(Command command, MethodInfo method)
     {
-        var parameterNodes = new List<ParameterNode>();
+        ArgumentNullException.ThrowIfNull(command);
+        ArgumentNullException.ThrowIfNull(method);
+
+        var bindTree = new List<BindNode>();
         var nullabilityContext = new NullabilityInfoContext();
         foreach (var parameter in method.GetParameters())
         {
             CommandTypeExtensions.AssertIsValidParameter(parameter);
 
-            parameterNodes.Add(
-                CreateParameterNode(new ParameterReflectionInfo(parameter, nullabilityContext)));
+            bindTree.Add(
+                CreateBindNode(new ParameterReflectionInfo(parameter, nullabilityContext)));
         }
 
-        SetCommandParameters(command, parameterNodes);
+        SetCommandParameters(command, bindTree);
 
-        return parameterNodes.Select(x => x.Binder).ToList();
+        var rootBinders = bindTree.Select(x => x.Binder).ToList();
+        return rootBinders;
     }
 
-    private static void SetCommandParameters(Command command, List<ParameterNode> parameterNodes)
+    private static void SetCommandParameters(Command command, List<BindNode> bindTree)
     {
         var symbols = new List<(Symbol symbol, int order)>();
-        Fill(parameterNodes, symbols);
+        Fill(bindTree, symbols);
 
         foreach (var (symbol, _) in symbols.OrderBy(x => x.order))
         {
@@ -42,48 +46,48 @@ internal static class CommandParameterFactory
             command.Add((Option)symbol);
         }
 
-        static void Fill(IReadOnlyCollection<ParameterNode> nodes, List<(Symbol symbol, int order)> symbols)
+        static void Fill(IReadOnlyCollection<BindNode> bindTree, List<(Symbol symbol, int order)> symbols)
         {
-            foreach (var node in nodes.Where(x => x.CommandSymbol != null))
+            foreach (var node in bindTree.Where(x => x.CommandSymbol != null))
             {
                 symbols.Add((node.CommandSymbol!, node.Order));
             }
 
-            foreach (var node in nodes.Where(x => x.Nested.Count > 0))
+            foreach (var node in bindTree.Where(x => x.Children.Count > 0))
             {
-                Fill(node.Nested, symbols);
+                Fill(node.Children, symbols);
             }
         }
     }
 
-    private static ParameterNode CreateParameterNode(IParameterReflectionInfo parameter)
+    private static BindNode CreateBindNode(IParameterReflectionInfo parameter)
     {
         var parameterType = parameter.ParameterType;
         if (parameterType == typeof(ParseResult))
         {
-            return ParameterNode.FromBinder(new ParseResultBinder());
+            return BindNode.FromBinder(new ParseResultBinder());
         }
 
         if (parameterType == typeof(CancellationToken))
         {
-            return ParameterNode.FromBinder(new CancellationTokenBinder());
+            return BindNode.FromBinder(new CancellationTokenBinder());
         }
 
         if (CommandTypeExtensions.IsSimpleParameter(parameterType))
         {
-            var paramInfo = CreateParameterInfo(parameter);
-            var symbol = CreateParameterSymbol(paramInfo);
+            var parameterProperties = FillParameterProperties(parameter);
+            var symbol = CreateParameterSymbol(parameterProperties);
 
-            return ParameterNode.FromSymbol(CreateSymbolBinder(symbol), symbol, paramInfo.Order);
+            return BindNode.FromSymbol(CreateSymbolBinder(symbol), symbol, parameterProperties.Order);
         }
 
-        return CreateModelParameterNode(parameter);
+        return CreateBindTree(parameter);
     }
 
-    private static ParameterNode CreateModelParameterNode(IParameterReflectionInfo parameter)
+    private static BindNode CreateBindTree(IParameterReflectionInfo parameter)
     {
         var modelType = parameter.ParameterType;
-        var nested = new List<ParameterNode>();
+        var children = new List<BindNode>();
 
         var ctor = modelType.GetConstructors(MemberBindingFlags).SingleOrDefault();
         var ctorParameters = ctor?.GetParameters() ?? [];
@@ -97,10 +101,10 @@ internal static class CommandParameterFactory
 
                 ctorParameterNames.Add(constructorParameter.Name!);
 
-                var node = CreateParameterNode(
+                var node = CreateBindNode(
                     new ParameterReflectionInfo(constructorParameter, parent: parameter));
                 constructorBinders.Add(node.Binder);
-                nested.Add(node);
+                children.Add(node);
             }
         }
 
@@ -114,15 +118,15 @@ internal static class CommandParameterFactory
 
             CommandTypeExtensions.AssertIsValidProperty(property);
 
-            var node = CreateParameterNode(
+            var node = CreateBindNode(
                 new PropertyReflectionInfo(property, parent: parameter));
             propertyBinders[property] = node.Binder;
-            nested.Add(node);
+            children.Add(node);
         }
 
-        return ParameterNode.FromBinder(
+        return BindNode.FromBinder(
             new ModelBinder(modelType, ctor, constructorBinders, propertyBinders),
-            nested);
+            children);
     }
 
     private static IParameterBinder CreateSymbolBinder(Symbol symbol)
@@ -144,11 +148,11 @@ internal static class CommandParameterFactory
         return binder;
     }
 
-    private static CommandParameterInfo CreateParameterInfo(IParameterReflectionInfo parameter)
+    private static ParameterProperties FillParameterProperties(IParameterReflectionInfo parameter)
     {
         var attribute = parameter.GetCustomAttribute<CommandParameterAttributeBase>(inherit: true);
 
-        return new CommandParameterInfo(
+        return new ParameterProperties(
             Name: attribute?.Name ?? parameter.Name,
             Type: parameter.ParameterType,
             Order: attribute?.Order ?? 0,
@@ -172,36 +176,36 @@ internal static class CommandParameterFactory
         }
     }
 
-    private static Symbol CreateParameterSymbol(CommandParameterInfo parameterInfo)
+    private static Symbol CreateParameterSymbol(ParameterProperties parameter)
     {
-        var method = parameterInfo.IsArgument
+        var method = parameter.IsArgument
             ? typeof(CommandParameterFactory).GetMethod(
                 nameof(CreateArgumentCore), BindingFlags.NonPublic | BindingFlags.Static)!
             : typeof(CommandParameterFactory).GetMethod(
                 nameof(CreateOptionCore), BindingFlags.NonPublic | BindingFlags.Static)!;
 
-        return (Symbol)method.MakeGenericMethod(parameterInfo.Type).Invoke(null, [parameterInfo])!;
+        return (Symbol)method.MakeGenericMethod(parameter.Type).Invoke(null, [parameter])!;
     }
 
-    private static Argument<T> CreateArgumentCore<T>(CommandParameterInfo parameterInfo)
+    private static Argument<T> CreateArgumentCore<T>(ParameterProperties parameter)
     {
         var type = typeof(T);
         return new Argument<T>(
-            CommandNameExtensions.GetOptionName(parameterInfo.Name))
+            CommandNameExtensions.GetOptionName(parameter.Name))
         {
-            Description = parameterInfo.Description,
+            Description = parameter.Description,
             Arity = type.IsArray
-                ? parameterInfo.IsOptional ? ArgumentArity.ZeroOrMore : ArgumentArity.OneOrMore
-                : parameterInfo.IsOptional
+                ? parameter.IsOptional ? ArgumentArity.ZeroOrMore : ArgumentArity.OneOrMore
+                : parameter.IsOptional
                     ? ArgumentArity.ZeroOrOne
                     : ArgumentArity.ExactlyOne,
-            DefaultValueFactory = parameterInfo.DefaultValue is { } defaultValue
+            DefaultValueFactory = parameter.DefaultValue is { } defaultValue
                 ? _ => (T)defaultValue
                 : null
         };
     }
 
-    private static Option<T> CreateOptionCore<T>(CommandParameterInfo parameter) => new(
+    private static Option<T> CreateOptionCore<T>(ParameterProperties parameter) => new(
         CommandNameExtensions.GetOptionName(parameter.Name))
     {
         Description = parameter.Description,
@@ -215,17 +219,17 @@ internal static class CommandParameterFactory
             : null
     };
 
-    private readonly record struct ParameterNode(
+    private readonly record struct BindNode(
         IParameterBinder Binder,
         Symbol? CommandSymbol,
         int Order,
-        IReadOnlyCollection<ParameterNode> Nested)
+        IReadOnlyCollection<BindNode> Children)
     {
-        public static ParameterNode FromBinder(
+        public static BindNode FromBinder(
             IParameterBinder binder,
-            IReadOnlyCollection<ParameterNode>? nested = null) => new(binder, null, 0, nested ?? []);
+            IReadOnlyCollection<BindNode>? children = null) => new(binder, null, 0, children ?? []);
 
-        public static ParameterNode FromSymbol(IParameterBinder binder, Symbol commandSymbol, int order) =>
+        public static BindNode FromSymbol(IParameterBinder binder, Symbol commandSymbol, int order) =>
             new(binder, commandSymbol, order, []);
     }
 }

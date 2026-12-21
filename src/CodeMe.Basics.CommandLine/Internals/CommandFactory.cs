@@ -5,16 +5,17 @@ namespace CodeMe.Basics.CommandLine.Internals;
 
 public static class CommandFactory
 {
-    public static Command CreateCommand(
-        MethodInfo method,
-        CommandInfo? commandInfo = null) => CreateCommandCore(method, commandInfo);
-
     public static RootCommand CreateRootCommand(
         MethodInfo method,
-        CommandInfo? commandInfo = null) =>
-        (RootCommand)CreateCommandCore(method, commandInfo, rootCommand: true);
+        CommandProperties? baseProperties = null,
+        Delegate? customInvoke = null) =>
+        (RootCommand)CreateCommand(method, baseProperties, customInvoke, rootCommand: true);
 
-    private static Command CreateCommandCore(MethodInfo method, CommandInfo? commandInfo, bool rootCommand = false)
+    public static Command CreateCommand(
+        MethodInfo method,
+        CommandProperties? baseProperties = null,
+        Delegate? customInvoke = null,
+        bool rootCommand = false)
     {
         ArgumentNullException.ThrowIfNull(method);
         if (method.IsGenericMethodDefinition || method.ContainsGenericParameters)
@@ -22,40 +23,39 @@ public static class CommandFactory
             throw new ArgumentException("Generic methods cannot be used as commands.", nameof(method));
         }
 
-        var command = CreateEmptyCommand(FillCommandInfo(method, commandInfo), rootCommand: rootCommand);
+        var command = CreateEmptyCommand(FillCommandProperties(method, baseProperties), rootCommand: rootCommand);
         var binders = CommandParameterFactory.SetCommandParameters(command, method);
-        CommandActionFactory.SetAction(command, method, binders);
+        CommandActionFactory.SetAction(command, method, customInvoke, binders);
 
         return command;
     }
 
-    private static CommandInfo FillCommandInfo(MethodInfo method, CommandInfo? commandInfo)
+    private static Command CreateEmptyCommand(CommandProperties commandProperties, bool rootCommand = false)
     {
-        var commandAttribute = method.GetCustomAttribute<CommandAttribute>();
-        return commandAttribute == null
-            ? commandInfo ?? new CommandInfo(method.Name)
-            : new CommandInfo(commandAttribute.Name ?? method.Name)
-            {
-                Aliases = commandAttribute.Aliases,
-                StrictMode = commandAttribute.StrictMode,
-                Description = commandInfo?.Description ?? commandAttribute.Description
-            };
-    }
-
-    private static Command CreateEmptyCommand(CommandInfo commandInfo, bool rootCommand = false)
-    {
-        var commandName = CommandNameExtensions.GetCommandName(commandInfo.Name);
         var command = rootCommand
-            ? new RootCommand(commandName)
-            : new Command(commandName);
-        command.Description = commandInfo.Description;
-        command.TreatUnmatchedTokensAsErrors = commandInfo.StrictMode;
+            ? new RootCommand()
+            : new Command(CommandNameExtensions.GetCommandName(commandProperties.Name));
+        command.Description = commandProperties.Description;
+        command.TreatUnmatchedTokensAsErrors = commandProperties.StrictMode;
 
-        foreach (var alias in commandInfo.Aliases ?? [])
+        foreach (var alias in commandProperties.Aliases ?? [])
         {
             command.Aliases.Add(alias);
         }
 
         return command;
+    }
+
+    private static CommandProperties FillCommandProperties(MethodInfo method, CommandProperties? baseProperties)
+    {
+        var commandAttribute = method.GetCustomAttribute<CommandAttribute>();
+        return commandAttribute == null
+            ? baseProperties ?? new CommandProperties(method.Name)
+            : new CommandProperties(commandAttribute.Name ?? method.Name)
+            {
+                Aliases = commandAttribute.Aliases,
+                StrictMode = commandAttribute.StrictMode,
+                Description = baseProperties?.Description ?? commandAttribute.Description
+            };
     }
 }

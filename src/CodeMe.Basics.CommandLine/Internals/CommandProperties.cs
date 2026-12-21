@@ -1,6 +1,6 @@
 ﻿namespace CodeMe.Basics.CommandLine.Internals;
 
-public record CommandInfo(
+public record CommandProperties(
     string Name,
     string? Description = null,
     bool StrictMode = false,

@@ -1,4 +1,5 @@
 ﻿using System.CommandLine;
+using System.CommandLine.Help;
 
 namespace CodeMe.Basics.CommandLine.UnitTests.Infrastructure;
 
@@ -9,12 +10,14 @@ public record TestCommand(
     TestArg[]? Args = null,
     TestOption[]? Options = null)
 {
-    public TestCommand(Command command) : this(
+    public TestCommand(Command command, bool includeRootOptions = false) : this(
         command.Name,
         command.Description,
         command.Aliases.ToArray().NullIfEmpty(),
         command.Arguments.Select(x => new TestArg(x)).ToArray().NullIfEmpty(),
-        command.Options.Select(x => new TestOption(x)).ToArray().NullIfEmpty())
+        command.Options
+            .Where(x => includeRootOptions || x is not VersionOption and not HelpOption)
+            .Select(x => new TestOption(x)).ToArray().NullIfEmpty())
     {
     }
 }
