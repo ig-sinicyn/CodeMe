@@ -60,11 +60,11 @@ internal static class CommandActionFactory
         }
     }
 
-    private static void Invoke(Delegate callback, object?[] args)
+    private static void Invoke(Func<object?[], object?> callback, object?[] args)
     {
         try
         {
-            callback.DynamicInvoke(args);
+            callback(args);
         }
         catch (TargetInvocationException ex) when (ex.InnerException != null)
         {
@@ -73,11 +73,11 @@ internal static class CommandActionFactory
         }
     }
 
-    private static async Task InvokeTask(Delegate callback, object?[] args)
+    private static async Task InvokeTask(Func<object?[], object?> callback, object?[] args)
     {
         try
         {
-            await (Task)callback.DynamicInvoke(args)!;
+            await (Task)callback(args)!;
         }
         catch (TargetInvocationException ex) when (ex.InnerException != null)
         {
@@ -86,11 +86,11 @@ internal static class CommandActionFactory
         }
     }
 
-    private static async Task InvokeValueTask(Delegate callback, object?[] args)
+    private static async Task InvokeValueTask(Func<object?[], object?> callback, object?[] args)
     {
         try
         {
-            await (ValueTask)callback.DynamicInvoke(args)!;
+            await (ValueTask)callback(args)!;
         }
         catch (TargetInvocationException ex) when (ex.InnerException != null)
         {
@@ -99,11 +99,11 @@ internal static class CommandActionFactory
         }
     }
 
-    private static int InvokeInt32(Delegate callback, object?[] args)
+    private static int InvokeInt32(Func<object?[], object?> callback, object?[] args)
     {
         try
         {
-            return (int)callback.DynamicInvoke(args)!;
+            return (int)callback(args)!;
         }
         catch (TargetInvocationException ex) when (ex.InnerException != null)
         {
@@ -112,11 +112,11 @@ internal static class CommandActionFactory
         }
     }
 
-    private static async Task<int> InvokeTaskInt32(Delegate callback, object?[] args)
+    private static async Task<int> InvokeTaskInt32(Func<object?[], object?> callback, object?[] args)
     {
         try
         {
-            return await (Task<int>)callback.DynamicInvoke(args)!;
+            return await (Task<int>)callback(args)!;
         }
         catch (TargetInvocationException ex) when (ex.InnerException != null)
         {
@@ -125,11 +125,11 @@ internal static class CommandActionFactory
         }
     }
 
-    private static async Task<int> InvokeValueTaskInt32(Delegate callback, object?[] args)
+    private static async Task<int> InvokeValueTaskInt32(Func<object?[], object?> callback, object?[] args)
     {
         try
         {
-            return await (ValueTask<int>)callback.DynamicInvoke(args)!;
+            return await (ValueTask<int>)callback(args)!;
         }
         catch (TargetInvocationException ex) when (ex.InnerException != null)
         {
@@ -138,16 +138,11 @@ internal static class CommandActionFactory
         }
     }
 
-    private static Delegate CreateInvoker(this MethodInfo method, Delegate? customInvoke)
+    private static Func<object?[], object?> CreateInvoker(this MethodInfo method, Delegate? customInvoke)
     {
-        if (customInvoke != null)
-        {
-            return customInvoke;
-        }
+        return customInvoke != null ? args => customInvoke.DynamicInvoke(args) : InvokeCore;
 
-        return (Func<object[], object?>)InvokeCore;
-
-        object? InvokeCore(object[] args)
+        object? InvokeCore(object?[] args)
         {
             if (method.IsStatic)
             {
