@@ -31,6 +31,19 @@ public partial class CommandBuilder(string? appDescription = null)
     /// <summary>
     /// Maps a method to a command.
     /// </summary>
+    public CommandBuilder MapAll(Type type)
+    {
+        foreach (var commandMethod in CommandFactoryTypeExtensions.GetCommandMethods(type))
+        {
+            MapCore(commandMethod, properties: null);
+        }
+
+        return this;
+    }
+
+    /// <summary>
+    /// Maps a method to a command.
+    /// </summary>
     public CommandBuilder Map(Type type, string method, string? commandName = null, string? description = null) =>
         MapCore(
             CommandFactoryTypeExtensions.GetCommandMethod(type, method),
