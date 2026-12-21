@@ -9,6 +9,7 @@ resharper_align_multiline_binary_expressions_chain = false
 resharper_braces_for_foreach = required
 resharper_braces_for_ifelse = required
 resharper_braces_for_while = required
+resharper_braces_redundant = true
 resharper_csharp_keep_blank_lines_in_code = 1
 resharper_csharp_keep_blank_lines_in_declarations = 1
 resharper_csharp_wrap_before_binary_opsign = true
@@ -18,3 +19,6 @@ resharper_place_single_method_argument_lambda_on_same_line = false
 resharper_wrap_after_declaration_lpar = true
 resharper_wrap_after_invocation_lpar = true
 resharper_wrap_chained_binary_expressions = chop_if_long
+
+# Microsoft .NET properties
+csharp_prefer_braces = true:none

@@ -1,7 +1,8 @@
 ﻿using System.Collections.Immutable;
 using System.ComponentModel;
+using System.Diagnostics.CodeAnalysis;
 
-namespace CodeMe.Threading;
+namespace CodeMe.Basics.Threading;
 
 /// <summary>
 /// Provides an ambient context for a logical execution flow.
@@ -61,7 +62,10 @@ public sealed partial class ScopedAsyncLocal<T>
     /// <summary>
     /// The current ambient value.
     /// </summary>
-    public T? Current => CurrentScope?.Value;
+    public T Current
+    {
+        [return: MaybeNull] get => CurrentScope?.Value!;
+    }
 
     /// <summary>
     /// Starts a new scope with uninitialized value.
@@ -125,7 +129,7 @@ public sealed partial class ScopedAsyncLocal<T>
     /// </summary>
     /// <param name="value">The new scope ambient value. Will be replaced with previous one on scope disposal.</param>
     /// <returns><see cref="IDisposable"/> to restore the parent scope.</returns>
-    public IDisposable BeginScope(T? value)
+    public IDisposable BeginScope(T value)
     {
         var newScope = new Scope(this, value);
 
@@ -150,7 +154,7 @@ public sealed partial class ScopedAsyncLocal<T>
     ///     ValueTask&lt;IDisposable&gt; BeginResourceScopeAsync()
     ///     {
     ///         // sync part
-    ///         return _scopedAsyncLocal.BeginScopeAsync(()=> CreateResourceAsync());
+    ///         return _scopedAsyncLocal.BeginScopeAsync(() => CreateResourceAsync());
     ///     }
     /// 
     ///     async ValueTask&lt;Resource&gt; CreateResourceAsync() { ... }
@@ -161,29 +165,210 @@ public sealed partial class ScopedAsyncLocal<T>
     /// Async factory for the new scope ambient value. Value will be replaced with previous one on scope disposal.
     /// </param>
     /// <returns><see cref="IDisposable"/> to restore the parent scope.</returns>
-    public ValueTask<IDisposable> BeginScopeAsync(Func<ValueTask<T?>> valueFactory)
+    public ValueTask<IDisposable> BeginScopeAsync(Func<ValueTask<T>> valueFactory)
+    {
+        ArgumentNullException.ThrowIfNull(valueFactory);
+
+        var newScope = BeginScopeInitialization();
+
+        return CompleteScopeAsync(newScope, valueFactory);
+
+        static async ValueTask<IDisposable> CompleteScopeAsync(
+            Scope newScope,
+            Func<ValueTask<T>> valueFactory)
+        {
+            try
+            {
+                var value = await valueFactory();
+                newScope.Initialize(value);
+
+                return newScope;
+            }
+            catch (Exception)
+            {
+                newScope.Dispose();
+                throw;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Begins a new scope with new ambient value.
+    /// <para>
+    /// The caller MUST call <see cref="Scope.Dispose"/> on the end of scope lifetime or there may be a memory leak.
+    /// </para>
+    /// <para>
+    /// If you want to pass a new scope back to the caller of your code, you SHOULD NOT use async methods.
+    /// Scopes are stored as a part of <see cref="ExecutionContext"/>.
+    /// Async calls create a copy of execution context and do not pass changes back to the parent context.
+    /// </para>
+    /// <example>
+    /// A proper implementation that will pass the new scope back to the caller of the method:
+    /// <code>
+    ///     ValueTask&lt;Resource&gt; BeginResourceScopeAsync()
+    ///     {
+    ///         // sync part
+    ///         return _scopedAsyncLocal.BeginCustomScopeAsync(scope => CreateResourceAsync(scope));
+    ///     }
+    /// 
+    ///     async ValueTask&lt;Resource&gt; CreateResourceAsync(ScopedAsyncLocal&lt;Resource&gt;.Scope scope)
+    ///     { ... }
+    /// </code>
+    /// </example>
+    /// </summary>
+    /// <param name="valueFactory">
+    /// Async factory for the scope wrapper. Wrapper should dispose obtained scope.
+    /// </param>
+    /// <returns><see cref="IDisposable"/> to restore the parent scope.</returns>
+    public ValueTask<T> BeginCustomScopeAsync(
+        Func<Scope, ValueTask<T>> valueFactory)
     {
         ArgumentNullException.ThrowIfNull(valueFactory);
 
         var newScope = BeginScopeInitialization();
         return CompleteScopeAsync(newScope, valueFactory);
+
+        static async ValueTask<T> CompleteScopeAsync(
+            Scope newScope,
+            Func<Scope, ValueTask<T>> valueFactory)
+        {
+            try
+            {
+                var value = await valueFactory(newScope);
+                newScope.Initialize(value);
+
+                return value;
+            }
+            catch (Exception)
+            {
+                newScope.Dispose();
+                throw;
+            }
+        }
     }
 
-    private static async ValueTask<IDisposable> CompleteScopeAsync(
-        Scope newScope,
-        Func<ValueTask<T?>> valueFactory)
+    /// <summary>
+    /// Begins a new scope with new ambient value.
+    /// <para>
+    /// The caller MUST call <see cref="Scope.Dispose"/> on the end of scope lifetime or there may be a memory leak.
+    /// </para>
+    /// <para>
+    /// If you want to pass a new scope back to the caller of your code, you SHOULD NOT use async methods.
+    /// Scopes are stored as a part of <see cref="ExecutionContext"/>.
+    /// Async calls create a copy of execution context and do not pass changes back to the parent context.
+    /// </para>
+    /// <example>
+    /// A proper implementation that will pass the new scope back to the caller of the method:
+    /// <code>
+    ///     ValueTask&lt;CustomScope&gt; BeginResourceScopeAsync()
+    ///     {
+    ///         // sync part
+    ///         return _scopedAsyncLocal.BeginCustomScopeAsync(
+    ///             () => CreateResourceAsync()
+    ///             scope => new CustomScope(scope.Value, (IDisposable)scope);
+    ///     }
+    /// 
+    ///     async ValueTask&lt;Resource&gt; CreateResourceAsync() { ... }
+    ///     </code>
+    /// </example>
+    /// </summary>
+    /// <param name="valueFactory">
+    /// Async factory for the new scope ambient value. Value will be replaced with previous one on scope disposal.
+    /// </param>
+    /// <param name="scopeFactory">
+    /// Factory for the scope wrapper. Wrapper should dispose obtained scope.
+    /// </param>
+    /// <returns><see cref="IDisposable"/> to restore the parent scope.</returns>
+    public ValueTask<TScope> BeginCustomScopeAsync<TScope>(
+        Func<ValueTask<T>> valueFactory,
+        Func<Scope, TScope> scopeFactory)
     {
-        try
-        {
-            var value = await valueFactory();
-            newScope.Initialize(value);
+        ArgumentNullException.ThrowIfNull(valueFactory);
 
-            return newScope;
-        }
-        catch (Exception)
+        var newScope = BeginScopeInitialization();
+        return CompleteScopeAsync(newScope, valueFactory, scopeFactory);
+
+        static async ValueTask<TScope> CompleteScopeAsync(
+            Scope newScope,
+            Func<ValueTask<T>> valueFactory,
+            Func<Scope, TScope> scopeFactory)
         {
-            newScope.Dispose();
-            throw;
+            try
+            {
+                var value = await valueFactory();
+                newScope.Initialize(value);
+
+                return scopeFactory(newScope);
+            }
+            catch (Exception)
+            {
+                newScope.Dispose();
+                throw;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Begins a new scope with new ambient value.
+    /// <para>
+    /// The caller MUST call <see cref="Scope.Dispose"/> on the end of scope lifetime or there may be a memory leak.
+    /// </para>
+    /// <para>
+    /// If you want to pass a new scope back to the caller of your code, you SHOULD NOT use async methods.
+    /// Scopes are stored as a part of <see cref="ExecutionContext"/>.
+    /// Async calls create a copy of execution context and do not pass changes back to the parent context.
+    /// </para>
+    /// <example>
+    /// A proper implementation that will pass the new scope back to the caller of the method:
+    /// <code>
+    ///     ValueTask&lt;CustomScope&gt; BeginResourceScopeAsync()
+    ///     {
+    ///         // sync part
+    ///         return _scopedAsyncLocal.BeginCustomScopeAsync(
+    ///             () => CreateResourceAsync()
+    ///             scope => CompleteCustomScopeAsync(scope);
+    ///     }
+    /// 
+    ///     async ValueTask&lt;Resource&gt; CreateResourceAsync() { ... }
+    /// 
+    ///     async ValueTask&lt;CustomScope&gt; CompleteCustomScopeAsync(ScopedAsyncLocal&lt;Resource&gt;.Scope scope)
+    ///     { ... }
+    ///     </code>
+    /// </example>
+    /// </summary>
+    /// <param name="valueFactory">
+    /// Async factory for the new scope ambient value. Value will be replaced with previous one on scope disposal.
+    /// </param>
+    /// <param name="scopeFactory">
+    /// Async factory for the scope wrapper. Wrapper should dispose obtained scope.
+    /// </param>
+    /// <returns><see cref="IDisposable"/> to restore the parent scope.</returns>
+    public ValueTask<TScope> BeginCustomScopeAsync<TScope>(
+        Func<ValueTask<T>> valueFactory,
+        Func<Scope, ValueTask<TScope>> scopeFactory)
+    {
+        ArgumentNullException.ThrowIfNull(valueFactory);
+
+        var newScope = BeginScopeInitialization();
+        return CompleteScopeAsync(newScope, valueFactory, scopeFactory);
+
+        static async ValueTask<TScope> CompleteScopeAsync(
+            Scope newScope,
+            Func<ValueTask<T>> valueFactory,
+            Func<Scope, ValueTask<TScope>> scopeFactory)
+        {
+            try
+            {
+                var value = await valueFactory();
+                newScope.Initialize(value);
+
+                return await scopeFactory(newScope);
+            }
+            catch (Exception)
+            {
+                newScope.Dispose();
+                throw;
+            }
         }
     }
 
@@ -250,14 +435,15 @@ public sealed partial class ScopedAsyncLocal<T>
     public sealed class Scope : IDisposable
     {
         private readonly ScopedAsyncLocal<T> _owner;
-        private T? _value;
+        private T _value;
 
         internal Scope(ScopedAsyncLocal<T> owner)
         {
             _owner = owner;
+            _value = null!;
         }
 
-        internal Scope(ScopedAsyncLocal<T> owner, T? value)
+        internal Scope(ScopedAsyncLocal<T> owner, T value)
             : this(owner)
         {
             _value = value;
@@ -276,7 +462,7 @@ public sealed partial class ScopedAsyncLocal<T>
         /// </summary>
         /// <exception cref="InvalidOperationException">Scope was not initialized.</exception>
         /// <exception cref="ObjectDisposedException">Scope was disposed.</exception>
-        public T? Value
+        public T Value
         {
             get
             {
@@ -293,7 +479,7 @@ public sealed partial class ScopedAsyncLocal<T>
         /// </summary>
         /// <exception cref="InvalidOperationException">Scope was already initialized.</exception>
         /// <exception cref="ObjectDisposedException">Scope was disposed.</exception>
-        public void Initialize(T? value)
+        public void Initialize(T value)
         {
             ObjectDisposedException.ThrowIf(IsDisposed, GetType());
 
@@ -333,7 +519,7 @@ public sealed partial class ScopedAsyncLocal<T>
             if (!IsDisposed)
             {
                 _owner.AssertIsCurrentScope(this);
-                _value = null;
+                _value = null!;
                 IsInitialized = false;
                 IsDisposed = true;
                 _owner.PopDisposedScopes();

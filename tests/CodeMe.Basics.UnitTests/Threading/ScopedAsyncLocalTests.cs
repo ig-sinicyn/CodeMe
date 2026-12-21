@@ -1,4 +1,4 @@
-﻿using CodeMe.Threading;
+﻿using CodeMe.Basics.Threading;
 
 namespace CodeMe.Basics.UnitTests.Threading;
 
@@ -295,4 +295,21 @@ public class ScopedAsyncLocalTests
 
                 return value;
             });
+
+    private static ValueTask<CustomScope> BeginCustomScopeAsync(ScopedAsyncLocal<string> local, string value) =>
+        local.BeginCustomScopeAsync(
+            async () =>
+            {
+                await Task.Delay(1);
+
+                return value;
+            },
+            scope => new CustomScope(scope.Value, scope));
+
+    private sealed class CustomScope(string? value, IDisposable inner) : IDisposable
+    {
+        public string? Value { get; } = value;
+
+        public void Dispose() => inner.Dispose();
+    }
 }
