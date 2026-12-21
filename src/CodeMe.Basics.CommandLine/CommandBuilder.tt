@@ -40,9 +40,15 @@ public partial class CommandBuilder
                 delegateType = $"Func<{string.Join(", ", funcArgs)}>";
             }
 #>
+    /// <summary>
+    /// Maps a callback to a named command.
+    /// </summary>
     public CommandBuilder Map<#= genericClause #>(string name, <#= delegateType #> callback, string? description = null) =>
         MapCore(callback, name, description);
 
+    /// <summary>
+    /// Maps a callback to the root command.
+    /// </summary>
     public CommandBuilder MapRoot<#= genericClause #>(<#= delegateType #> callback, string? description = null) =>
         MapCore(callback, "", description, isRoot: true);
 

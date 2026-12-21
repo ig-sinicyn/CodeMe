@@ -7,6 +7,9 @@
 public sealed class CommandOptionAttribute(string? name = null, string? description = null) :
     CommandParameterAttributeBase(name, description, isArgument: false)
 {
+    /// <summary>
+    /// Creates an option attribute with a description and no explicit name.
+    /// </summary>
     public CommandOptionAttribute(string description) : this(null, description)
     {
     }

@@ -11,6 +11,9 @@ public partial class CommandBuilder(string? appDescription = null)
 {
     private readonly List<Func<Command>> _registrations = new();
 
+    /// <summary>
+    /// Builds the root command and its registered commands.
+    /// </summary>
     public RootCommand Build()
     {
         var commands = _registrations.Select(x => x()).ToList();
@@ -25,11 +28,17 @@ public partial class CommandBuilder(string? appDescription = null)
         return root;
     }
 
+    /// <summary>
+    /// Maps a method to a command.
+    /// </summary>
     public CommandBuilder Map(Type type, string method, string? commandName = null, string? description = null) =>
         MapCore(
             CommandFactoryTypeExtensions.GetCommandMethod(type, method),
             new CommandProperties(method, description));
 
+    /// <summary>
+    /// Maps a method to the root command.
+    /// </summary>
     public CommandBuilder MapRoot(Type type, string method, string? description = null) =>
         MapCore(
             CommandFactoryTypeExtensions.GetCommandMethod(type, method),

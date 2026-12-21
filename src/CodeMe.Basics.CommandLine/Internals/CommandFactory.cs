@@ -8,12 +8,18 @@ namespace CodeMe.Basics.CommandLine.Internals;
 /// </summary>
 public static class CommandFactory
 {
+    /// <summary>
+    /// Creates a root command from a method.
+    /// </summary>
     public static RootCommand CreateRootCommand(
         MethodInfo method,
         CommandProperties? baseProperties = null,
         Delegate? customInvoke = null) =>
         (RootCommand)CreateCommand(method, baseProperties, customInvoke, rootCommand: true);
 
+    /// <summary>
+    /// Creates a command from a method.
+    /// </summary>
     public static Command CreateCommand(
         MethodInfo method,
         CommandProperties? baseProperties = null,
