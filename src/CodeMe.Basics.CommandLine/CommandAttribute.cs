@@ -1,5 +1,8 @@
 ﻿namespace CodeMe.Basics.CommandLine;
 
+/// <summary>
+/// Provides command metadata.
+/// </summary>
 [AttributeUsage(AttributeTargets.Method)]
 public sealed class CommandAttribute(string? name, string? description) : Attribute
 {

@@ -1,5 +1,8 @@
 ﻿namespace CodeMe.Basics.CommandLine;
 
+/// <summary>
+/// Provides shared metadata for command parameter attributes.
+/// </summary>
 public abstract class CommandParameterAttributeBase(
     string? name,
     string? description,

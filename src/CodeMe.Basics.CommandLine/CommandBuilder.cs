@@ -4,6 +4,9 @@ using CodeMe.Basics.CommandLine.Internals;
 
 namespace CodeMe.Basics.CommandLine;
 
+/// <summary>
+/// Builds and configures a command-line application.
+/// </summary>
 public partial class CommandBuilder(string? appDescription = null)
 {
     private readonly List<Func<Command>> _registrations = new();

@@ -3,6 +3,9 @@ using System.Reflection;
 
 namespace CodeMe.Basics.CommandLine.Internals;
 
+/// <summary>
+/// Creates commands from methods.
+/// </summary>
 public static class CommandFactory
 {
     public static RootCommand CreateRootCommand(
